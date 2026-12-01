@@ -31,6 +31,12 @@ test {
     _ = @import("udf_test.zig");
 }
 
+test "the tests load the libchdb whose header they were built with" {
+    const c = chdb_zig.chdb_headers;
+    if (!@hasDecl(c, "chdb_version")) return error.SkipZigTest;
+    try std.testing.expectEqualStrings(c.CHDB_VERSION, std.mem.span(c.chdb_version()));
+}
+
 test "basic connection initialization" {
     const allocator = std.testing.allocator;
     const options = chdb_zig.ConnectionOptions{ .UseMultiQuery = true };
