@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms build.zig links libchdb for.
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # Without a version, the minimum_zig_version of build.zig.zon.
+      - uses: mlugg/setup-zig@v2
+        with:
+          # The libchdb packages build.zig.zon pins take several GB unpacked,
+          # over the cache's size limit, so every run fetches them anew.
+          use-cache: false
+      # Runs every test, the scalar function tests included, against the engine
+      # build.zig.zon pins.
+      - run: zig build test --summary all
