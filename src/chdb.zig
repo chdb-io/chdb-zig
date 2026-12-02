@@ -1,7 +1,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const udf = @import("udf.zig");
 
-const chdb_headers = @cImport({
+pub const chdb_headers = @cImport({
     @cInclude("chdb.h");
 });
 
@@ -11,6 +12,14 @@ pub const Error = error{
     QueryFailed,
     InvalidResult,
     InvalidRow,
+    /// The loaded libchdb lacks the scalar function ABI of chdb-core v26.11.2-rc.3.
+    ScalarFunctionsUnavailable,
+    /// chDB refused to register a scalar function, or its options do not fit it.
+    RegistrationFailed,
+    /// chDB refused to drop a scalar function, e.g. one that is not registered.
+    DropFailed,
+    /// A chDB call from inside a scalar function, which must not call back into chDB.
+    CalledFromScalarFunction,
     // Add more error cases as needed
 };
 
@@ -34,6 +43,7 @@ pub const Connection = struct {
     // At the moment, only JSONEachRow is supported
     defaultFormat: [:0]u8,
     pub fn init(allocator: Allocator, options: ConnectionOptions) Error!*Connection {
+        if (udf.insideScalarFunction()) return Error.CalledFromScalarFunction;
         var instance = allocator.create(Connection) catch return Error.AllocatorOutOfMemory;
         instance.allocator = allocator;
         errdefer allocator.destroy(instance);
@@ -91,6 +101,7 @@ pub const Connection = struct {
     }
 
     pub fn deinit(self: *Connection) void {
+        if (udf.insideScalarFunction()) @panic("chdb: Connection.deinit called from inside a scalar function, which must not call back into chDB");
         if (self.conn != null) {
             chdb_headers.chdb_close_conn(self.conn);
             self.conn = null;
@@ -100,6 +111,7 @@ pub const Connection = struct {
     }
 
     pub fn query(self: *Connection, sql: []u8) Error!Result {
+        if (udf.insideScalarFunction()) return Error.CalledFromScalarFunction;
         const c_sql = self.allocator.dupeZ(u8, sql) catch return Error.AllocatorOutOfMemory;
         defer self.allocator.free(c_sql);
 
@@ -111,6 +123,7 @@ pub const Connection = struct {
     }
 
     pub fn execute(self: *Connection, sql: []u8) Error!void {
+        if (udf.insideScalarFunction()) return Error.CalledFromScalarFunction;
         const c_sql = self.allocator.dupeZ(u8, sql) catch return Error.AllocatorOutOfMemory;
         defer self.allocator.free(c_sql);
 
@@ -128,6 +141,7 @@ pub const Connection = struct {
     }
 
     pub fn queryStreaming(self: *Connection, sql: []u8) Error!StreamingHandle {
+        if (udf.insideScalarFunction()) return Error.CalledFromScalarFunction;
         const c_sql = self.allocator.dupeZ(u8, sql) catch return Error.AllocatorOutOfMemory;
         defer self.allocator.free(c_sql);
 
@@ -139,6 +153,7 @@ pub const Connection = struct {
     }
 
     pub fn nextStreamingChunk(self: *Connection, result: *StreamingHandle) Error!Result {
+        if (udf.insideScalarFunction()) return Error.CalledFromScalarFunction;
         const res = chdb_headers.chdb_stream_fetch_result(self.conn.*, result.handle);
         if (res == null) {
             return Error.QueryFailed;
@@ -147,6 +162,7 @@ pub const Connection = struct {
     }
 
     pub fn closeStreaming(self: *Connection, result: *StreamingHandle) void {
+        if (udf.insideScalarFunction()) @panic("chdb: Connection.closeStreaming called from inside a scalar function, which must not call back into chDB");
         if (result.handle != null) {
             chdb_headers.chdb_stream_cancel_query(self.conn.*, result.handle);
         }

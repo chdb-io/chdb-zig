@@ -1,6 +1,7 @@
 //! By convention, root.zig is the root source file when making a library.
 const std = @import("std");
 const chdb_zig = @import("chdb.zig");
+const udf = @import("udf.zig");
 
 pub const Connection = chdb_zig.Connection;
 pub const Error = chdb_zig.Error;
@@ -10,6 +11,31 @@ pub const Iterator = chdb_zig.Iterator;
 pub const ConnectionOptions = chdb_zig.ConnectionOptions;
 
 pub const initConnection = Connection.init;
+
+// Scalar user-defined functions; see udf.zig.
+pub const registerScalarFunction = udf.register;
+pub const dropScalarFunction = udf.drop;
+pub const ScalarFunctionOptions = udf.Options;
+pub const Diagnostics = udf.Diagnostics;
+pub const ScalarBatch = udf.Batch;
+pub const ScalarColumn = udf.Column;
+pub const ScalarResultBuilder = udf.ResultBuilder;
+pub const Date = udf.Date;
+pub const DateTime = udf.DateTime;
+pub const DateTime64 = udf.DateTime64;
+pub const ArrowSchema = udf.ArrowSchema;
+pub const ArrowArray = udf.ArrowArray;
+
+test {
+    _ = @import("udf.zig");
+    _ = @import("udf_test.zig");
+}
+
+test "the tests load the libchdb whose header they were built with" {
+    const c = chdb_zig.chdb_headers;
+    if (!@hasDecl(c, "chdb_version")) return error.SkipZigTest;
+    try std.testing.expectEqualStrings(c.CHDB_VERSION, std.mem.span(c.chdb_version()));
+}
 
 test "basic connection initialization" {
     const allocator = std.testing.allocator;
