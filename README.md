@@ -266,6 +266,8 @@ try chdb_zig.registerScalarFunction(conn, "weighted", weighted, .{
 
 ## Installation
 
+chdb-zig runs on Linux (x86_64 and aarch64) and on Windows (x86_64 only: Windows 10 1607 / Windows Server 2016 or later, and a CPU with AVX2). The first build downloads libchdb for the platform you build for.
+
 ### Add as a Dependency
 
 Add chdb-zig to your `build.zig.zon`; `zig fetch --save` writes the `.chdb_zig` entry with its URL and hash:
@@ -297,6 +299,23 @@ Now you can import and use chdb-zig in your code:
 ```zig
 const chdb_zig = @import("chdb_zig");
 ```
+
+### Windows
+
+Windows has no rpath: a program finds `libchdb.dll` next to its executable or on `PATH`. Add this to your `build.zig`, after the steps that `zig init` writes:
+
+```zig
+if (target.result.os.tag == .windows) {
+    const libchdb = chdb_dep.namedLazyPath("libchdb.dll");
+    // Next to the installed executable. `zig build run` uses that one when the
+    // run step depends on the install step.
+    b.getInstallStep().dependOn(&b.addInstallBinFile(libchdb, "libchdb.dll").step);
+    // Tests run from the cache directory, so their run step needs it on PATH.
+    run_exe_tests.addPathDir(libchdb.dirname().getPath(b));
+}
+```
+
+In SQL a backslash starts an escape sequence, so write paths with forward slashes: `file('C:/data/data.parquet')`. Close every connection to a database directory before you delete it, because Windows does not delete open files.
 
 ## Contributing
 
