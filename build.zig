@@ -29,6 +29,10 @@ pub fn build(b: *std.Build) void {
         "chdb_linux_x86_64_dynamic"
     else if (target_os == .linux and target_arch == .aarch64)
         "chdb_linux_aarch64_dynamic"
+    else if (target_os == .windows and target_arch == .x86_64)
+        "chdb_windows_x86_64_dynamic"
+    else if (target_os == .windows)
+        @panic("Unsupported platform for chDB: Windows is supported on x86_64 only")
     else {
         // Fallback or error for unsupported platforms
         @panic("Unsupported platform for chDB");
@@ -61,6 +65,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     mod.link_libc = true;
+
+    // Windows has no rpath: a program finds libchdb.dll beside itself or on
+    // PATH, so consumers need its location to install it.
+    if (target_os == .windows)
+        b.addNamedLazyPath("libchdb.dll", if (chdb_bin) |bin| bin.path("libchdb.dll") else b.path("libchdb.dll"));
 
     // While the binary is not fetched yet, chdb_bin is null: Zig fetches it after
     // this pass and runs the build script again. A consumer's build.zig takes part
@@ -120,6 +129,8 @@ pub fn build(b: *std.Build) void {
     // step). By default the install prefix is `zig-out/` but can be overridden
     // by passing `--prefix` or `-p`.
     b.installArtifact(exe);
+    if (target_os == .windows)
+        b.getInstallStep().dependOn(&b.addInstallBinFile(chdb_dir.path(b, "libchdb.dll"), "libchdb.dll").step);
 
     // This creates a top level step. Top level steps have a name and can be
     // invoked by name when running `zig build` (e.g. `zig build run`).
@@ -181,6 +192,12 @@ pub fn build(b: *std.Build) void {
 
     // A run step that will run the second test executable.
     const run_exe_tests = b.addRunArtifact(exe_tests);
+
+    // The tests run from the cache directory, where no libchdb.dll is beside them.
+    if (target_os == .windows) {
+        run_mod_tests.addPathDir(chdb_dir.getPath(b));
+        run_exe_tests.addPathDir(chdb_dir.getPath(b));
+    }
 
     // A top level step for running all tests. dependOn can be called multiple
     // times and since the two run steps do not depend on one another, this will
