@@ -35,7 +35,7 @@ pub fn build(b: *std.Build) void {
     };
 
     // This ONLY fetches the selected binary
-    const chdb_bin = b.dependency(dep_name, .{});
+    const chdb_bin = b.lazyDependency(dep_name, .{});
 
     // Link the paths from the fetched dependency
     // Note: Adjust folder names ("lib" or "include") based on the .tar.gz structure
@@ -60,11 +60,16 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    mod.addIncludePath(chdb_bin.path("."));
-    mod.addLibraryPath(chdb_bin.path("."));
-    mod.linkSystemLibrary("chdb", .{});
-    mod.addRPath(chdb_bin.path("."));
     mod.link_libc = true;
+
+    // While the binary is not fetched yet, chdb_bin is null: Zig fetches it after
+    // this pass and runs the build script again. A consumer's build.zig takes part
+    // in both passes, so what it asks this package for has to exist by now.
+    const chdb_dir = (chdb_bin orelse return).path(".");
+    mod.addIncludePath(chdb_dir);
+    mod.addLibraryPath(chdb_dir);
+    mod.linkSystemLibrary("chdb", .{});
+    mod.addRPath(chdb_dir);
 
     // Here we define an executable. An executable needs to have a root module
     // which needs to expose a `main` function. While we could add a main function
@@ -150,10 +155,10 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
 
-    mod_tests.addIncludePath(chdb_bin.path("."));
-    mod_tests.addLibraryPath(chdb_bin.path("."));
+    mod_tests.addIncludePath(chdb_dir);
+    mod_tests.addLibraryPath(chdb_dir);
     mod_tests.linkSystemLibrary("chdb");
-    mod_tests.addRPath(chdb_bin.path("."));
+    mod_tests.addRPath(chdb_dir);
     // The test runner needs to know where the C headers and library are
     mod_tests.linkLibC();
 
@@ -168,10 +173,10 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
 
-    exe_tests.addIncludePath(chdb_bin.path("."));
-    exe_tests.addLibraryPath(chdb_bin.path("."));
+    exe_tests.addIncludePath(chdb_dir);
+    exe_tests.addLibraryPath(chdb_dir);
     exe_tests.linkSystemLibrary("chdb");
-    exe_tests.addRPath(chdb_bin.path("."));
+    exe_tests.addRPath(chdb_dir);
     exe_tests.linkLibC();
 
     // A run step that will run the second test executable.

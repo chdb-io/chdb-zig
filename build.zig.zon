@@ -35,18 +35,22 @@
         .chdb_linux_aarch64_static = .{
             .url = "https://github.com/chdb-io/chdb-core/releases/download/v26.11.2-rc.3/linux-aarch64-libchdb-static.tar.gz",
             .hash = "N-V-__8AAB_Sy0Q-97E7gkTuW-HkQpxiHgeDnD0UkszMQ1Se", // sha256
+            .lazy = true,
         },
         .chdb_linux_x86_64_static = .{
             .url = "https://github.com/chdb-io/chdb-core/releases/download/v26.11.2-rc.3/linux-x86_64-libchdb-static.tar.gz",
             .hash = "N-V-__8AAMdiIEqdgFzMPCgixuqWkmwYC-sWy5kLT0RUyYYm", // sha256
+            .lazy = true,
         },
         .chdb_linux_aarch64_dynamic = .{
             .url = "https://github.com/chdb-io/chdb-core/releases/download/v26.11.2-rc.3/linux-aarch64-libchdb.tar.gz",
             .hash = "N-V-__8AAL_YWB4M4WswNJMAvvg0BFJpRD2MP6ZvRrCDqH1y", // sha256
+            .lazy = true,
         },
         .chdb_linux_x86_64_dynamic = .{
             .url = "https://github.com/chdb-io/chdb-core/releases/download/v26.11.2-rc.3/linux-x86_64-libchdb.tar.gz",
             .hash = "N-V-__8AADcPbSLlSf6NRY5v88LbE0v58x_YkhxAZeox5GyI", // sha256
+            .lazy = true,
         },
         // See `zig fetch --save <url>` for a command-line interface for adding dependencies.
         //.example = .{
