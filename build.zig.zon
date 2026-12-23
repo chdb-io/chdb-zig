@@ -52,6 +52,11 @@
             .hash = "N-V-__8AADcPbSLlSf6NRY5v88LbE0v58x_YkhxAZeox5GyI", // sha256
             .lazy = true,
         },
+        .chdb_windows_x86_64_dynamic = .{
+            .url = "https://github.com/chdb-io/chdb-core/releases/download/v26.12.1-rc.1/windows-x86_64-libchdb.tar.gz",
+            .hash = "N-V-__8AAJKHOBcu-nF9nZx2cqWtKcGXYNZ0HlmXfaQ7uX6p", // sha256
+            .lazy = true,
+        },
         // See `zig fetch --save <url>` for a command-line interface for adding dependencies.
         //.example = .{
         //    // When updating this field to a new URL, be sure to delete the corresponding
