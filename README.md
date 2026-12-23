@@ -20,7 +20,7 @@ pub fn main() !void {
     defer _ = gpa.deinit();
 
     // Initialize a connection with options
-    const options = chdb_zig.ChdbConnectionOptions{
+    const options = chdb_zig.ConnectionOptions{
         .UseMultiQuery = true,
         .Path = "my_database.db",
     };
@@ -76,7 +76,7 @@ std.debug.print("Bytes read: {d}\n", .{result.bytesRead()});
 
 ## Connection Options
 
-The `ChdbConnectionOptions` struct allows you to configure how the connection behaves:
+The `ConnectionOptions` struct allows you to configure how the connection behaves:
 
 - `UseMultiQuery` - Enable support for multiple queries in a single statement
 - `Path` - File path for persistent storage (omit for in-memory database)
@@ -93,7 +93,7 @@ The `ChdbConnectionOptions` struct allows you to configure how the connection be
 
 ### Working with Results
 
-After executing a query, you get a `ChdbResult` object with the following methods:
+After executing a query, you get a `Result` object with the following methods:
 
 - `iter()` - Get an iterator over result rows (NDJSON format)
 - `isSuccess()` - Check if the query succeeded
@@ -167,7 +167,7 @@ defer result.deinit();
 
 ## Scalar User-Defined Functions
 
-`registerScalarFunction` makes a Zig function callable from SQL. chDB evaluates it a block of rows at a time and exchanges the rows with it as Arrow arrays, which the binding turns into Zig values. It needs chdb-core **v26.11.2-rc.3** or later, the engine this release pins.
+`registerScalarFunction` makes a Zig function callable from SQL. chDB evaluates it a block of rows at a time and exchanges the rows with it as Arrow arrays, which the binding turns into Zig values. It needs chdb-core **v26.11.2-rc.3** or later.
 
 ```zig
 const std = @import("std");
