@@ -9,6 +9,7 @@
 //! through one connection is callable from every connection until dropped.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const chdb = @import("chdb.zig");
 
 const c = chdb.chdb_headers;
@@ -170,10 +171,20 @@ const Abi = struct {
 };
 
 /// Looks a symbol up in every object the process has loaded, libchdb among
-/// them: a null handle is RTLD_DEFAULT on Linux.
+/// them: a null handle is RTLD_DEFAULT on Linux. Windows has no such handle, so
+/// there it looks in libchdb.dll, which the program is linked against.
 fn lookup(symbol: [*:0]const u8) ?*anyopaque {
+    if (builtin.os.tag == .windows) {
+        const libchdb = win32.GetModuleHandleA("libchdb.dll") orelse return null;
+        return win32.GetProcAddress(libchdb, symbol);
+    }
     return std.c.dlsym(null, symbol);
 }
+
+const win32 = struct {
+    extern "kernel32" fn GetModuleHandleA(name: [*:0]const u8) callconv(.winapi) ?*anyopaque;
+    extern "kernel32" fn GetProcAddress(module: *anyopaque, name: [*:0]const u8) callconv(.winapi) ?*anyopaque;
+};
 
 fn unavailable(diagnostics: ?*Diagnostics) Error {
     const reason = "this libchdb lacks the scalar function ABI (needs " ++ minimum_engine ++ " or later)";

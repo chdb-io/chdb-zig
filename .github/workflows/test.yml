@@ -14,16 +14,26 @@ jobs:
       fail-fast: false
       matrix:
         # The platforms build.zig links libchdb for.
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-2025]
     runs-on: ${{ matrix.os }}
+    # A test process that does not exit would otherwise hold the job for hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       # Without a version, the minimum_zig_version of build.zig.zon.
       - uses: mlugg/setup-zig@v2
         with:
-          # The libchdb packages build.zig.zon pins take several GB unpacked,
-          # over the cache's size limit, so every run fetches them anew.
+          # Nearly all of the cache would be the unpacked libchdb, about half a
+          # GB, which every run can as well fetch from its release.
           use-cache: false
       # Runs every test, the scalar function tests included, against the engine
       # build.zig.zon pins.
       - run: zig build test --summary all
+      # Windows has no rpath: libchdb.dll has to be installed next to the program.
+      - name: Check the installed files
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          zig build
+          test -f zig-out/bin/chdb_zig.exe
+          test -f zig-out/bin/libchdb.dll

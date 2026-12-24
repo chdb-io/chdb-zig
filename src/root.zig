@@ -45,6 +45,34 @@ test "basic connection initialization" {
     try std.testing.expect(cHandle.conn != null);
 }
 
+test "a database on disk in a directory with a non-ASCII name" {
+    const allocator = std.testing.allocator;
+    // Runs after both connections are closed: Windows does not delete open files.
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const path = ".zig-cache/tmp/" ++ tmp.sub_path ++ "/数据库 données";
+
+    const options = chdb_zig.ConnectionOptions{ .UseMultiQuery = true, .Path = path };
+    {
+        const cHandle = try chdb_zig.Connection.init(allocator, options);
+        defer cHandle.deinit();
+        try cHandle.execute(@constCast("CREATE TABLE people (id Int32, name String) ENGINE = MergeTree() ORDER BY id"));
+        try cHandle.execute(@constCast("INSERT INTO people VALUES (1, 'Zoë'), (2, '小明')"));
+    }
+    // chDB created this directory, not one with a garbled name.
+    try std.fs.cwd().access(path ++ "/metadata", .{});
+
+    const cHandle = try chdb_zig.Connection.init(allocator, options);
+    defer cHandle.deinit();
+    var result = try cHandle.query(@constCast("SELECT * FROM people ORDER BY id"));
+    defer result.deinit();
+    try std.testing.expectEqualStrings(
+        \\{"id":1,"name":"Zoë"}
+        \\{"id":2,"name":"小明"}
+        \\
+    , result.data());
+}
+
 test "typed rows with nextAs and findFirstAs" {
     const allocator = std.testing.allocator;
     const cHandle = try chdb_zig.Connection.init(allocator, .{ .UseMultiQuery = true });

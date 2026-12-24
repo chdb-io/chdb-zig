@@ -29,13 +29,17 @@ pub fn build(b: *std.Build) void {
         "chdb_linux_x86_64_dynamic"
     else if (target_os == .linux and target_arch == .aarch64)
         "chdb_linux_aarch64_dynamic"
+    else if (target_os == .windows and target_arch == .x86_64)
+        "chdb_windows_x86_64_dynamic"
+    else if (target_os == .windows)
+        @panic("Unsupported platform for chDB: Windows is supported on x86_64 only")
     else {
         // Fallback or error for unsupported platforms
         @panic("Unsupported platform for chDB");
     };
 
     // This ONLY fetches the selected binary
-    const chdb_bin = b.dependency(dep_name, .{});
+    const chdb_bin = b.lazyDependency(dep_name, .{});
 
     // Link the paths from the fetched dependency
     // Note: Adjust folder names ("lib" or "include") based on the .tar.gz structure
@@ -60,11 +64,21 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    mod.addIncludePath(chdb_bin.path("."));
-    mod.addLibraryPath(chdb_bin.path("."));
-    mod.linkSystemLibrary("chdb", .{});
-    mod.addRPath(chdb_bin.path("."));
     mod.link_libc = true;
+
+    // Windows has no rpath: a program finds libchdb.dll beside itself or on
+    // PATH, so consumers need its location to install it.
+    if (target_os == .windows)
+        b.addNamedLazyPath("libchdb.dll", if (chdb_bin) |bin| bin.path("libchdb.dll") else b.path("libchdb.dll"));
+
+    // While the binary is not fetched yet, chdb_bin is null: Zig fetches it after
+    // this pass and runs the build script again. A consumer's build.zig takes part
+    // in both passes, so what it asks this package for has to exist by now.
+    const chdb_dir = (chdb_bin orelse return).path(".");
+    mod.addIncludePath(chdb_dir);
+    mod.addLibraryPath(chdb_dir);
+    mod.linkSystemLibrary("chdb", .{});
+    mod.addRPath(chdb_dir);
 
     // Here we define an executable. An executable needs to have a root module
     // which needs to expose a `main` function. While we could add a main function
@@ -115,6 +129,8 @@ pub fn build(b: *std.Build) void {
     // step). By default the install prefix is `zig-out/` but can be overridden
     // by passing `--prefix` or `-p`.
     b.installArtifact(exe);
+    if (target_os == .windows)
+        b.getInstallStep().dependOn(&b.addInstallBinFile(chdb_dir.path(b, "libchdb.dll"), "libchdb.dll").step);
 
     // This creates a top level step. Top level steps have a name and can be
     // invoked by name when running `zig build` (e.g. `zig build run`).
@@ -150,10 +166,10 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
 
-    mod_tests.addIncludePath(chdb_bin.path("."));
-    mod_tests.addLibraryPath(chdb_bin.path("."));
+    mod_tests.addIncludePath(chdb_dir);
+    mod_tests.addLibraryPath(chdb_dir);
     mod_tests.linkSystemLibrary("chdb");
-    mod_tests.addRPath(chdb_bin.path("."));
+    mod_tests.addRPath(chdb_dir);
     // The test runner needs to know where the C headers and library are
     mod_tests.linkLibC();
 
@@ -168,14 +184,20 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
 
-    exe_tests.addIncludePath(chdb_bin.path("."));
-    exe_tests.addLibraryPath(chdb_bin.path("."));
+    exe_tests.addIncludePath(chdb_dir);
+    exe_tests.addLibraryPath(chdb_dir);
     exe_tests.linkSystemLibrary("chdb");
-    exe_tests.addRPath(chdb_bin.path("."));
+    exe_tests.addRPath(chdb_dir);
     exe_tests.linkLibC();
 
     // A run step that will run the second test executable.
     const run_exe_tests = b.addRunArtifact(exe_tests);
+
+    // The tests run from the cache directory, where no libchdb.dll is beside them.
+    if (target_os == .windows) {
+        run_mod_tests.addPathDir(chdb_dir.getPath(b));
+        run_exe_tests.addPathDir(chdb_dir.getPath(b));
+    }
 
     // A top level step for running all tests. dependOn can be called multiple
     // times and since the two run steps do not depend on one another, this will
