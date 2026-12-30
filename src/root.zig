@@ -113,3 +113,54 @@ test "typed rows with nextAs and findFirstAs" {
     it.reset();
     try std.testing.expect((try it.findFirstAs(Row, never)) == null);
 }
+
+test "Iterator owned methods free their arena on error" {
+    const allocator = std.testing.allocator;
+    const cHandle = try chdb_zig.Connection.init(allocator, .{ .UseMultiQuery = true });
+    defer cHandle.deinit();
+    var result = try cHandle.query(@constCast("SELECT number AS n FROM numbers(2)"));
+    defer result.deinit();
+    try std.testing.expect(result.isSuccess());
+
+    const BadRow = struct { n: []const u8 };
+
+    // Parse error paths: std.testing.allocator fails the test if the arena leaks.
+    {
+        var it = result.iter(allocator);
+        try std.testing.expectError(chdb_zig.Error.InvalidRow, it.sliceAsOwned(BadRow, 0, 2));
+    }
+    {
+        var it = result.iter(allocator);
+        try std.testing.expectError(chdb_zig.Error.InvalidResult, it.takeAsOwned(BadRow, 2));
+    }
+    {
+        var it = result.iter(allocator);
+        const alwaysTrue = struct {
+            fn f(_: BadRow) bool {
+                return true;
+            }
+        }.f;
+        try std.testing.expectError(chdb_zig.Error.InvalidResult, it.selectAsOwned(BadRow, alwaysTrue));
+    }
+    {
+        var it = result.iter(allocator);
+        try std.testing.expectError(chdb_zig.Error.InvalidResult, it.collectAllAsOwned(BadRow));
+    }
+
+    // OOM path in sliceOwned: allow allocating the ArenaAllocator (index 0), fail on row buffer (index 1).
+    {
+        var failing = std.testing.FailingAllocator.init(allocator, .{ .fail_index = 1 });
+        var it = result.iter(failing.allocator());
+        try std.testing.expectError(chdb_zig.Error.AllocatorOutOfMemory, it.sliceOwned(0, 2));
+    }
+
+    // Empty result still succeeds without error.
+    {
+        var empty_result = try cHandle.query(@constCast("SELECT number AS n FROM numbers(0)"));
+        defer empty_result.deinit();
+        var it = empty_result.iter(allocator);
+        const empty_slice = try it.sliceOwned(0, 2);
+        defer empty_slice.deinit();
+        try std.testing.expectEqual(@as(usize, 0), empty_slice.data.slice.len);
+    }
+}

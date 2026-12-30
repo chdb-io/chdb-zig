@@ -425,6 +425,10 @@ pub const Iterator = struct {
 
     pub fn sliceOwned(self: *Iterator, start: usize, end: usize) Error!ResultValue([]const u8) {
         const arena = try self.getArenaAllocator();
+        errdefer {
+            arena.deinit();
+            self.allocator.destroy(arena);
+        }
         const arena_allocator = arena.allocator();
         var rows: std.ArrayList([]const u8) = .empty;
         self.reset();
@@ -445,6 +449,10 @@ pub const Iterator = struct {
 
     pub fn sliceAsOwned(self: *Iterator, comptime T: type, start: usize, end: usize) Error!ResultValue(T) {
         const arena = try self.getArenaAllocator();
+        errdefer {
+            arena.deinit();
+            self.allocator.destroy(arena);
+        }
         const arena_allocator = arena.allocator();
         var rows: std.ArrayList(T) = .{};
         self.reset();
@@ -486,6 +494,10 @@ pub const Iterator = struct {
 
     pub fn takeAsOwned(self: *Iterator, comptime T: type, count: usize) Error!ResultValue(T) {
         const arena = try self.getArenaAllocator();
+        errdefer {
+            arena.deinit();
+            self.allocator.destroy(arena);
+        }
         const arena_allocator = arena.allocator();
         var rows = std.ArrayList(T).initCapacity(arena_allocator, count) catch return Error.AllocatorOutOfMemory;
         var taken: usize = 0;
@@ -525,6 +537,10 @@ pub const Iterator = struct {
 
     pub fn selectAsOwned(self: *Iterator, comptime T: type, predicate: fn (T) bool) Error!ResultValue(T) {
         const arena = try self.getArenaAllocator();
+        errdefer {
+            arena.deinit();
+            self.allocator.destroy(arena);
+        }
         const arena_allocator = arena.allocator();
         var rows: std.ArrayList(T) = .{};
         self.reset();
@@ -584,6 +600,10 @@ pub const Iterator = struct {
     /// Collect all remaining rows parsed as type T
     pub fn collectAllAsOwned(self: *Iterator, comptime T: type) Error!ResultValue(T) {
         const arena = try self.getArenaAllocator();
+        errdefer {
+            arena.deinit();
+            self.allocator.destroy(arena);
+        }
         const arena_allocator = arena.allocator();
         var rows: std.ArrayList(T) = .{};
         while (self.iter.next()) |line| {
